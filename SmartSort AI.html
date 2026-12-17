@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SmartSort AI</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#eef3ef;--panel:#fff;--ink:#14231b;--mute:#5b6b62;--line:#d3ddd6;--accent:#1f7a4d;
+--paper:#2f6fd6;--plastic:#e8b400;--metal:#d6352f;--glass:#2e9b4e;--organic:#7a5230;--other:#6b5b95;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{color-scheme:light}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Bricolage Grotesque",system-ui,sans-serif;line-height:1.5}
+.wrap{max-width:760px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:clamp(2rem,7vw,3.2rem);font-weight:800;margin:8px 0 4px;letter-spacing:-.02em}
+.sub{color:var(--mute);margin:0 0 18px;max-width:54ch}
+.bins{display:flex;gap:6px;margin:0 0 22px}
+.bins i{flex:1;height:10px;border-radius:0 0 6px 6px}
+nav{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px;overflow-x:auto}
+nav button{background:none;border:0;padding:10px 14px;font:inherit;font-weight:600;color:var(--mute);cursor:pointer;border-bottom:3px solid transparent}
+nav button[aria-selected="true"]{color:var(--ink);border-color:var(--accent)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+section[hidden]{display:none}
+.chat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;height:380px;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+.m{max-width:85%;padding:9px 13px;border-radius:14px;white-space:pre-wrap}
+.m.bot{background:var(--bg);border:1px solid var(--line);align-self:flex-start}
+.m.me{background:var(--accent);color:#fff;align-self:flex-end}
+.tag{display:inline-block;color:#fff;border-radius:6px;padding:1px 8px;font-weight:800;margin-right:4px}
+.row{display:flex;gap:8px;margin-top:10px}
+input[type=text],input[type=number],input[type=file]{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font:inherit}
+.btn{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chips button{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:99px;padding:5px 12px;font:inherit;cursor:pointer}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.note{color:var(--mute);font-size:.9rem}
+.bar{height:22px;border-radius:6px;background:var(--bg);margin:6px 0;position:relative;overflow:hidden;border:1px solid var(--line)}
+.bar b{display:block;height:100%;background:var(--accent)}
+.bar span{position:absolute;left:8px;top:0;font-size:.85rem;line-height:22px;color:var(--ink)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
+td input{width:100%;max-width:90px}
+img#pv{max-width:100%;max-height:260px;border-radius:10px;margin-top:10px}
+.bc{display:grid;gap:4px;background:var(--panel);border-radius:8px;padding:8px 10px}
+.dots i{display:inline-block;width:7px;height:7px;margin-right:3px;border-radius:50%;background:var(--mute);animation:bl 1s infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes bl{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.dots i{animation:none}}
+footer{margin-top:28px;color:var(--mute);font-size:.85rem}
+</style>
+</head>
+<body>
+<main class="wrap">
+<h1>SmartSort AI</h1>
+<p class="sub">Tell the assistant what you are throwing away and it names the bin. Built for the AI capstone on waste classification.</p>
+<div class="bins" aria-hidden="true"><i style="background:var(--paper)"></i><i style="background:var(--plastic)"></i><i style="background:var(--metal)"></i><i style="background:var(--glass)"></i><i style="background:var(--organic)"></i></div>
+
+<nav role="tablist">
+<button role="tab" aria-selected="true" data-t="chat">Ask the bot</button>
+<button role="tab" aria-selected="false" data-t="cls">Photo AI (optional)</button>
+<button role="tab" aria-selected="false" data-t="acc">Test results</button>
+<button role="tab" aria-selected="false" data-t="about">About</button>
+</nav>
+
+<section id="chat">
+<div class="chat" id="log" aria-live="polite"></div>
+<form class="row" id="f"><input type="text" id="q" placeholder="e.g. banana peel, pizza box, soda can" aria-label="Item to sort" autocomplete="off"><button class="btn">Sort it</button></form>
+<div class="chips" id="chips"></div>
+</section>
+
+<section id="cls" hidden>
+<div class="card">
+<p><b>Use your own trained model.</b> Train it on Google Teachable Machine (Image Project), click Export Model, choose Upload, and paste the shareable link here.</p>
+<div class="row"><input type="text" id="murl" placeholder="https://teachablemachine.withgoogle.com/models/XXXXXXX/" aria-label="Model link"><button class="btn" id="load">Load model</button></div>
+<p class="note" id="mstat">No model loaded yet.</p>
+<p><b>Or upload the exported files</b> (Export Model, TensorFlow.js, Download): model.json, metadata.json and weights.bin. This works on the hosted page.</p>
+<div class="row"><input type="file" id="mf" multiple accept=".json,.bin" aria-label="Model files"><button class="btn" id="loadf">Load files</button></div>
+<input type="file" id="file" accept="image/*" aria-label="Choose a waste photo">
+<img id="pv" alt="" hidden>
+<div id="out"></div>
+<p class="note">Loading a model needs internet access to Google. If it is blocked on this hosted page, download the HTML file and open it on your computer.</p>
+</div>
+</section>
+
+<section id="acc" hidden>
+<div class="card">
+<p>Enter the real numbers from testing your model on images it never saw during training. Nothing is filled in for you.</p>
+<table><thead><tr><th>Class</th><th>Test images</th><th>Correct</th><th>Accuracy</th></tr></thead><tbody id="tb"></tbody>
+<tfoot><tr><th>Overall</th><th id="tt">0</th><th id="tc">0</th><th id="ta">–</th></tr></tfoot></table>
+<p class="note">Saved in this browser only. Copy the table into your report.</p>
+</div>
+</section>
+
+<section id="about" hidden>
+<div class="card">
+<p><b>Workflow:</b> image input, pre-processing, trained model, classification, disposal suggestion.</p>
+<p><b>Chatbot:</b> a rule-based assistant. It matches the words you type against a list of common items, so it is fast and always gives the same answer for the same item. The photo classifier is the machine-learning part.</p>
+<p><b>Limits:</b> the bot knows about 80 everyday items. Rules for recycling differ between cities, so local guidance wins.</p>
+</div>
+</section>
+<footer>SmartSort AI, Artificial Intelligence capstone prototype.</footer>
+</main>
+
+<script>
+var C={paper:["Paper","Blue bin","Keep it dry and flat. Greasy or wet paper is better composted."],
+plastic:["Plastic","Yellow bin","Rinse it and squash it to save space. Check the recycling number."],
+metal:["Metal","Red bin","Rinse cans and crush them. Foil should be clean."],
+glass:["Glass","Green bin","Empty and rinse it. Wrap broken pieces in paper first."],
+organic:["Organic","Brown bin","Good for compost. Keep plastic and stickers out."],
+other:["Special waste","Collection point","Do not mix with normal bins. Take it to an e-waste, battery or medical collection point."]};
+var K={paper:"paper,newspaper,notebook,book,magazine,cardboard,carton,box,envelope,tissue box,cup sleeve,paper bag,pizza box,receipt,flyer,cereal box,egg tray,office paper,sheet",
+plastic:"plastic,bottle,water bottle,bag,polythene,wrapper,straw,container,tupperware,packet,chips packet,toothbrush,pen,cup lid,shampoo bottle,bucket,toy,cling film",
+metal:"metal,can,tin,soda can,aluminium,aluminum,foil,spoon,fork,bottle cap,paper clip,nail,screw,steel,iron,copper,wire,deodorant can",
+glass:"glass,jar,glass bottle,beer bottle,wine bottle,perfume bottle,broken glass,mirror,jam jar,drinking glass",
+organic:"banana,peel,fruit,vegetable,apple,core,food,leftover,leftovers,tea bag,tea leaves,coffee grounds,eggshell,leaves,grass,flower,bread,rice,roti,meat,bone,bones,compost,husk,coconut",
+other:"battery,batteries,phone,mobile,charger,laptop,earphones,bulb,cfl,tube light,medicine,tablet,syringe,mask,diaper,sanitary,paint,thermometer,e-waste,cable,remote"};
+var L=[];for(var k in K)K[k].split(",").forEach(function(w){L.push([w.trim(),k])});
+L.sort(function(a,b){return b[0].length-a[0].length});
+function find(t){t=" "+t.toLowerCase().replace(/\b(how|what|where|why|who) can\b|\bcan (i|we|you|u)\b/g," ").replace(/[^a-z0-9\- ]/g," ")+" ";
+ for(var i=0;i<L.length;i++){var w=L[i][0];if(t.indexOf(" "+w+" ")>-1||t.indexOf(" "+w+"s ")>-1)return [L[i][1],w]}return null}
+var log=document.getElementById("log");
+function add(cls,html){var d=document.createElement("div");d.className="m "+cls;d.innerHTML=html;log.appendChild(d);log.scrollTop=log.scrollHeight}
+function esc(s){return s.replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function tag(k){return '<span class="tag" style="background:var(--'+k+')">'+C[k][0]+'</span>'}
+function reply(t){
+ if(/^(hi|hello|hey)\b/i.test(t))return "Hi! Name an item and I will tell you which bin it goes in.";
+ if(/help|what can you/i.test(t))return "Type any everyday item, such as a banana peel, a soda can or an old phone. I cover paper, plastic, metal, glass, organic and special waste.";
+ var r=find(t);
+ if(!r)return "I do not know that item yet. Try a simpler word such as bottle, can, paper or peel. If it is dirty or mixed, sort it as general waste and ask your teacher or local body.";
+ var k=r[1]&&r[0];var c=C[k];
+ var extra=/pizza/.test(t)&&/box/.test(t)?"\nGreasy cardboard cannot be recycled. Tear off the clean lid for paper and compost the rest.":"";
+ return '<div class="bc" style="border-left:8px solid var(--'+k+')"><div><b>'+esc(r[1])+'</b> goes in the '+tag(k)+'</div><div>'+c[1]+': '+c[2]+esc(extra)+'</div><div class="note">Did you know? '+F[k]+'</div></div>'}
+var F={paper:"Recycled paper uses less energy than paper made from fresh wood pulp.",plastic:"Many plastics take hundreds of years to break down.",metal:"Aluminium can be recycled again and again without losing quality.",glass:"Glass can be recycled repeatedly without losing quality.",organic:"Composting turns kitchen scraps into manure that enriches soil.",other:"Batteries and e-waste hold materials that can harm soil and water if dumped."};
+function ask(t){t=t.trim();if(!t)return;add("me",esc(t));var ty=document.createElement("div");ty.className="m bot";ty.innerHTML='<span class="dots"><i></i><i></i><i></i></span>';log.appendChild(ty);log.scrollTop=log.scrollHeight;setTimeout(function(){ty.remove();add("bot",reply(t))},600)}
+var QZ=[["banana peel","organic"],["soda can","metal"],["newspaper","paper"],["water bottle","plastic"],["glass jar","glass"],["tea bag","organic"],["cardboard box","paper"],["aluminium foil","metal"],["chips packet","plastic"],["wine bottle","glass"]],qs={n:0,s:0,l:[]};
+function quiz(){qs.l=QZ.slice().sort(function(){return Math.random()-.5}).slice(0,5);qs.n=0;qs.s=0;qnext()}
+function qnext(){if(qs.n>=5){add("bot","Quiz finished. You scored <b>"+qs.s+"/5</b>. Type any item to keep sorting.");return}
+ var q=qs.l[qs.n];add("bot","Question "+(qs.n+1)+" of 5. Which bin for <b>"+q[0]+"</b>?<div class=\"chips\">"+["paper","plastic","metal","glass","organic"].map(function(k){return '<button type="button" data-a="'+k+'" style="border-left:6px solid var(--'+k+')">'+C[k][0]+'</button>'}).join("")+"</div>");
+ var d=log.lastChild;d.querySelectorAll("button").forEach(function(b){b.onclick=function(){if(d.dataset.done)return;d.dataset.done=1;var ok=b.dataset.a==q[1];if(ok)qs.s++;add("bot",(ok?"Correct! ":"Not quite. ")+"It goes in the "+tag(q[1])+" ("+C[q[1]][1]+").");qs.n++;setTimeout(qnext,700)}})}
+document.getElementById("f").onsubmit=function(e){e.preventDefault();var q=document.getElementById("q");ask(q.value);q.value=""};
+["banana peel","soda can","newspaper","glass jar","water bottle","old battery","pizza box"].forEach(function(s){
+ var b=document.createElement("button");b.type="button";b.textContent=s;b.onclick=function(){ask(s)};document.getElementById("chips").appendChild(b)});
+var qb=document.createElement("button");qb.type="button";qb.textContent="Start quick quiz";qb.onclick=quiz;document.getElementById("chips").appendChild(qb);
+add("bot","Hi, I am SmartSort! Name anything you want to throw away and I will tell you the right bin. You can also try the quick quiz.");
+
+document.querySelectorAll("nav button").forEach(function(b){b.onclick=function(){
+ document.querySelectorAll("nav button").forEach(function(x){x.setAttribute("aria-selected",x===b)});
+ ["chat","cls","acc","about"].forEach(function(id){document.getElementById(id).hidden=id!==b.dataset.t})}});
+
+var model=null;
+function loadJs(src){return new Promise(function(res,rej){var s=document.createElement("script");s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
+document.getElementById("load").onclick=async function(){
+ var u=document.getElementById("murl").value.trim(),st=document.getElementById("mstat");
+ if(!/^https?:\/\//.test(u)){st.textContent="Paste the full model link first.";return}
+ if(u.slice(-1)!="/")u+="/";st.textContent="Loading model...";
+ try{
+  if(!window.tmImage){await loadJs("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js");await loadJs("https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.5/dist/teachablemachine-image.min.js")}
+  model=await tmImage.load(u+"model.json",u+"metadata.json");st.textContent="Model ready. Choose a photo."}
+ catch(e){st.textContent="Could not load the model. Check the link is shared publicly, or open this file on your computer."}};
+document.getElementById("loadf").onclick=async function(){
+ var st=document.getElementById("mstat"),fs=Array.from(document.getElementById("mf").files);
+ var m=fs.find(function(f){return f.name=="model.json"}),md=fs.find(function(f){return f.name=="metadata.json"}),w=fs.find(function(f){return /\.bin$/.test(f.name)});
+ if(!m||!md||!w){st.textContent="Select all three files: model.json, metadata.json and weights.bin.";return}
+ st.textContent="Loading model...";
+ try{
+  if(!window.tmImage){await loadJs("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js");await loadJs("https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.5/dist/teachablemachine-image.min.js")}
+  model=await tmImage.loadFromFiles(m,w,md);st.textContent="Model ready. Choose a photo."}
+ catch(e){st.textContent="Could not read those files. Export again from Teachable Machine as TensorFlow.js."}};
+document.getElementById("file").onchange=function(e){
+ var f=e.target.files[0];if(!f)return;var pv=document.getElementById("pv");pv.hidden=false;pv.src=URL.createObjectURL(f);
+ pv.onload=async function(){var out=document.getElementById("out");
+  if(!model){out.innerHTML='<p class="note">Load your model first.</p>';return}
+  var p=await model.predict(pv);p.sort(function(a,b){return b.probability-a.probability});
+  out.innerHTML=p.map(function(x){var v=Math.round(x.probability*100);return '<div class="bar"><b style="width:'+v+'%"></b><span>'+esc(x.className)+" "+v+"%</span></div>"}).join("")}};
+
+var N=["Paper","Plastic","Metal","Glass","Organic"],S={};
+try{S=JSON.parse(localStorage.getItem("ss_res")||"{}")}catch(e){}
+var tb=document.getElementById("tb");
+N.forEach(function(n){var tr=document.createElement("tr");
+ tr.innerHTML="<td>"+n+'</td><td><input type="number" min="0" data-n="'+n+'" data-f="t" aria-label="'+n+' test images"></td><td><input type="number" min="0" data-n="'+n+'" data-f="c" aria-label="'+n+' correct"></td><td class="a">–</td>';
+ tb.appendChild(tr)});
+function calc(){var T=0,Cc=0;
+ tb.querySelectorAll("tr").forEach(function(tr){var i=tr.querySelectorAll("input"),t=+i[0].value||0,c=Math.min(+i[1].value||0,t);T+=t;Cc+=c;
+  tr.querySelector(".a").textContent=t?Math.round(c/t*100)+"%":"–";S[i[0].dataset.n]=[i[0].value,i[1].value]});
+ document.getElementById("tt").textContent=T;document.getElementById("tc").textContent=Cc;
+ document.getElementById("ta").textContent=T?Math.round(Cc/T*100)+"%":"–";
+ try{localStorage.setItem("ss_res",JSON.stringify(S))}catch(e){}}
+tb.querySelectorAll("tr").forEach(function(tr){var i=tr.querySelectorAll("input"),s=S[i[0].dataset.n];if(s){i[0].value=s[0];i[1].value=s[1]}});
+tb.oninput=calc;calc();
+</script>
+</body>
+</html>
